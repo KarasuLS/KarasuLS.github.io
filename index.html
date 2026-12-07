@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>3D 掌上水中套圈 · Water Ring Toss</title>
+  <link rel="stylesheet" href="./styles.css?v=20261207" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 顶部悬浮信息栏（不遮挡水箱主体） -->
+    <header class="hud-top">
+      <div class="brand">
+        <span class="brand-badge">3D PHYSICS</span>
+        <h1>掌上水中套圈</h1>
+      </div>
+
+      <div class="score-panel" aria-live="polite">
+        <div class="score-item">
+          <span class="score-label">已套入</span>
+          <span class="score-value"><strong id="score-count">0</strong> / <span id="total-count">12</span></span>
+        </div>
+        <div class="score-divider"></div>
+        <div class="score-item">
+          <span class="score-label">喷水次数</span>
+          <span class="score-value" id="pulse-count">0</span>
+        </div>
+        <div class="score-divider"></div>
+        <div class="score-item">
+          <span class="score-label">用时</span>
+          <span class="score-value" id="elapsed-time">00:00</span>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button id="btn-pause" class="ui-btn" title="暂停 / 继续 (Space)">暂停</button>
+        <button id="btn-restart" class="ui-btn" title="重新开始 (R)">重开</button>
+        <button id="btn-debug" class="ui-btn ui-btn-ghost" title="开发者调试视图 (D)">调试</button>
+      </div>
+    </header>
+
+    <!-- 底部交互按钮与操作说明（位于水箱下方，不遮挡内部） -->
+    <footer class="hud-bottom">
+      <div class="controls-dock">
+        <button id="btn-jet-left" class="jet-btn jet-btn-left" type="button" aria-label="左侧喷水">
+          <span class="jet-key">←</span>
+          <span class="jet-text">左喷水</span>
+        </button>
+
+        <div class="key-hints">
+          <span><kbd>←</kbd> <kbd>→</kbd> 单次脉冲喷水（可连点 / 双按）</span>
+          <span class="hint-sep">·</span>
+          <span><kbd>Space</kbd> 暂停</span>
+          <span class="hint-sep">·</span>
+          <span><kbd>R</kbd> 重开</span>
+          <span class="hint-sep">·</span>
+          <span><kbd>D</kbd> 调试</span>
+        </div>
+
+        <button id="btn-jet-right" class="jet-btn jet-btn-right" type="button" aria-label="右侧喷水">
+          <span class="jet-text">右喷水</span>
+          <span class="jet-key">→</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- 开发者调试面板（默认隐藏，按 D 或点击“调试”打开） -->
+    <aside id="debug-panel" class="debug-panel hidden">
+      <div class="debug-header">
+        <strong>物理调试面板</strong>
+        <button id="btn-debug-close" class="debug-close" type="button">×</button>
+      </div>
+      <div class="debug-metrics">
+        <div><span>左喷口脉冲:</span><strong id="dbg-left-pulse">0 / 0.00</strong></div>
+        <div><span>右喷口脉冲:</span><strong id="dbg-right-pulse">0 / 0.00</strong></div>
+        <div><span>物理步频:</span><strong id="dbg-fps">120 Hz</strong></div>
+        <div><span>套入柱分布:</span><strong id="dbg-pegs">L:0 | R:0</strong></div>
+      </div>
+      <div class="debug-sliders">
+        <label>
+          <span>喷水流速 <em id="val-peak-speed">6.2</em></span>
+          <input id="rng-peak-speed" type="range" min="3.5" max="11.0" step="0.1" value="6.2" />
+        </label>
+        <label>
+          <span>浮力系数 <em id="val-buoyancy">0.70</em></span>
+          <input id="rng-buoyancy" type="range" min="0.50" max="0.92" step="0.01" value="0.70" />
+        </label>
+        <label>
+          <span>脉冲时长 <em id="val-duration">0.72</em>s</span>
+          <input id="rng-duration" type="range" min="0.35" max="1.40" step="0.05" value="0.72" />
+        </label>
+        <label>
+          <span>法向水阻 <em id="val-drag">1.45</em></span>
+          <input id="rng-drag" type="range" min="0.6" max="5.0" step="0.05" value="1.45" />
+        </label>
+      </div>
+      <div class="debug-legend">
+        <span><i class="swatch swatch-collider"></i>碰撞体线框</span>
+        <span><i class="swatch swatch-vel"></i>圆环速度</span>
+        <span><i class="swatch swatch-force"></i>流体受力</span>
+        <span><i class="swatch swatch-jet"></i>水流脉冲场</span>
+      </div>
+    </aside>
+
+    <!-- 暂停 / 通关 / 加载遮罩层 -->
+    <div id="overlay-loading" class="overlay">
+      <div class="modal-card">
+        <div class="spinner"></div>
+        <h2 id="loading-title">正在初始化物理水箱…</h2>
+        <p id="loading-desc">首次加载约需下载 2.8 MB 3D 引擎与物理模块</p>
+        <div id="loading-retry" class="modal-actions hidden">
+          <button class="ui-btn ui-btn-primary" onclick="location.reload()">刷新重试</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="modal-card">
+        <h2>游戏已暂停</h2>
+        <p>点击继续或按 <kbd>Space</kbd> 恢复水流模拟</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="ui-btn ui-btn-primary">继续游戏</button>
+          <button id="btn-pause-restart" class="ui-btn">重新开始</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay-win" class="overlay hidden">
+      <div class="modal-card modal-win">
+        <div class="win-badge">全部套入!</div>
+        <h2>恭喜通关！</h2>
+        <p id="win-summary">你用 0 次喷水、耗时 00:00 将所有圆环套入目标柱。</p>
+        <div class="modal-actions">
+          <button id="btn-win-restart" class="ui-btn ui-btn-primary">再来一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var showInitError = function (msg) {
+        var overlay = document.getElementById('overlay-loading');
+        if (!overlay || overlay.classList.contains('hidden')) return;
+        var title = document.getElementById('loading-title');
+        var desc = document.getElementById('loading-desc');
+        var retry = document.getElementById('loading-retry');
+        var spinner = overlay.querySelector('.spinner');
+        if (spinner) spinner.style.display = 'none';
+        if (title) title.textContent = '加载遇到问题';
+        if (desc) desc.textContent = msg;
+        if (retry) retry.classList.remove('hidden');
+      };
+      window.addEventListener('error', function (e) {
+        if (e && e.message) showInitError('脚本加载失败：' + e.message);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var reason = e && e.reason ? (e.reason.message || String(e.reason)) : '未知异步错误';
+        showInitError('初始化异常：' + reason);
+      });
+      setTimeout(function () {
+        var overlay = document.getElementById('overlay-loading');
+        if (overlay && !overlay.classList.contains('hidden')) {
+          var desc = document.getElementById('loading-desc');
+          var retry = document.getElementById('loading-retry');
+          if (desc) desc.textContent = '当前网络下载较慢（GitHub Pages 资源约 2.8 MB），请稍候或点击刷新重试';
+          if (retry) retry.classList.remove('hidden');
+        }
+      }, 12000);
+    })();
+  </script>
+  <script type="module" src="./src/main.js?v=20261207"></script>
+</body>
+</html>
