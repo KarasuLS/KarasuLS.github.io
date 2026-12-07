@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG } from './config.js?v=20261207';
 
 /**
  * 格式化秒数为 MM:SS

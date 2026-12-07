@@ -4,11 +4,11 @@
  */
 export const CONFIG = {
   // 水箱内腔尺寸（内底面位于 y = 0）
-  // 前后内腔深度贴近实物掌机窄水箱比例，确保圆环可前后倾斜交错，同时不因 Z 轴过宽频繁空过目标柱
+  // 随缩小后的圆环尺寸等比收窄前后深度，保留立体倾斜空间同时保证与杆柱 Z 向对准
   tank: {
     width: 6.0,
     height: 3.8,
-    depth: 1.04,
+    depth: 0.88,
     wallThickness: 0.14,
     waterLevel: 3.62, // 略低于顶盖，保留真实小气泡/空气层
   },
@@ -17,7 +17,7 @@ export const CONFIG = {
   shell: {
     bezelMarginX: 1.85,
     bezelMarginY: 0.72,
-    depth: 1.48,
+    depth: 1.32,
     cornerRadius: 0.65,
     primaryColor: 0xff6b8b,   // 现代珊瑚粉
     accentColor: 0x38bdf8,    // 晴空蓝按键
@@ -30,21 +30,21 @@ export const CONFIG = {
     baseY: 1.05,              // 杆子底部位于水箱中下部，下方留出圆环流通空间
     zOffset: 0.0,
     height: 1.65,             // 杆顶位于 y = 2.70，上方留足穿环与回旋高度
-    shaftRadius: 0.068,       // 适度修长柱身，与圆环内孔 (0.255) 形成更自然的穿柱容错
-    baseCollarRadius: 0.33,   // 托盘顶面半径大于内孔 (0.255)，确保圆环稳稳托住不滑套到底座下方
-    baseCollarHeight: 0.11,
-    supportRadius: 0.052,     // 连接后壁的水平固定支撑杆半径
+    shaftRadius: 0.056,       // 配合缩小后的内孔 (0.206)，保持流畅穿杆间隙
+    baseCollarRadius: 0.26,   // 托盘顶面半径大于内孔 (0.206)，确保圆环稳稳托住不滑套到底座下方
+    baseCollarHeight: 0.10,
+    supportRadius: 0.045,     // 连接后壁的水平固定支撑杆半径
     color: 0xf8fafc,
     tipColor: 0xfbbf24,
   },
 
-  // 彩色中空塑料圆环
+  // 彩色中空塑料圆环（12 个更精致小巧的圆环，红黄绿蓝各 3 个）
   rings: {
-    count: 8,
-    majorRadius: 0.34,   // 圆环中心线半径 R
-    tubeRadius: 0.085,   // 管体半径 r（内孔半径 = R - r = 0.255，直径 0.51）
+    count: 12,
+    majorRadius: 0.27,   // 圆环中心线半径 R（外径 0.668）
+    tubeRadius: 0.064,   // 管体半径 r（内孔半径 = R - r = 0.206，直径 0.412）
     colliderSegments: 20, // 加密切向胶囊分段，提升孔洞圆度防止与杆子卡顿
-    mass: 0.12,
+    mass: 0.09,
     palette: [
       { name: '红', hex: 0xff3355 },
       { name: '黄', hex: 0xffcb1f },
@@ -98,7 +98,7 @@ export const CONFIG = {
 
   // 空间套圈判定参数
   scoring: {
-    maxHoleOffset: 0.205,     // 圆环平面内，柱轴交点距圆环中心的最大允许距离（内孔 0.255 - 柱半径 0.068 = 0.187，留少量倾斜容差）
+    maxHoleOffset: 0.165,     // 圆环平面内，柱轴交点距圆环中心的最大允许距离（内孔 0.206 - 柱半径 0.056 = 0.150，留 0.015 倾斜容差）
     minAlignmentCos: 0.50,    // 圆环法线与柱轴线的最小夹角余弦（允许叠放倾斜）
     minHeightOnPeg: 0.04,     // 相对柱底的最小高度
     maxHeightRatio: 0.86,     // 必须低于柱顶一定距离（真正穿入而非悬在柱尖）

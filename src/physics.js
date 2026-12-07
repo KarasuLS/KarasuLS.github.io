@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three/three.module.min.js';
-import RAPIER from '../vendor/rapier.es.js';
-import { CONFIG } from './config.js';
+import * as THREE from '../vendor/three/three.module.min.js?v=20261207';
+import RAPIER from '../vendor/rapier.es.js?v=20261207';
+import { CONFIG } from './config.js?v=20261207';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LOCAL_SAMPLE_OFFSETS = [
@@ -190,53 +190,85 @@ export class PhysicsEngine {
   }
 
   /**
-   * 在水箱底部随机均匀分布圆环（目标柱位于中部，底部全幅可用）
+   * 在水箱底部随机均匀分布圆环，严格保证任意两环外接包围体互不相交，
+   * 彻底杜绝开局生成时两环拓扑互套成链的漏洞
    */
   _generateInitialRingTransforms(count) {
-    const { tank, rings } = CONFIG;
-    const minX = -tank.width * 0.5 + rings.majorRadius + 0.22;
-    const maxX = tank.width * 0.5 - rings.majorRadius - 0.22;
-    const minZ = Math.min(0, -tank.depth * 0.5 + rings.majorRadius + 0.14);
-    const maxZ = Math.max(0, tank.depth * 0.5 - rings.majorRadius - 0.14);
+    const { tank, pegs, rings } = CONFIG;
+    const outerR = rings.majorRadius + rings.tubeRadius;
+    const minX = -tank.width * 0.5 + outerR + 0.14;
+    const maxX = tank.width * 0.5 - outerR - 0.14;
+    const minZ = Math.min(0, -tank.depth * 0.5 + outerR + 0.05);
+    const maxZ = Math.max(0, tank.depth * 0.5 - outerR - 0.05);
 
     const results = [];
+    const minCenterDist3D = outerR * 2.0 + 0.04; // 两环完全分离的最小中心距
+
+    const isSafeCandidate = (x, y, z, tiltX, tiltZ) => {
+      // 避开水箱中部目标柱与托盘所在区域
+      if (y + outerR > pegs.baseY - pegs.baseCollarHeight - 0.08) {
+        for (const px of [-pegs.xOffset, pegs.xOffset]) {
+          if (Math.hypot(x - px, z - pegs.zOffset) < outerR + pegs.baseCollarRadius + 0.06) {
+            return false;
+          }
+        }
+      }
+
+      const halfY = outerR * (Math.abs(Math.sin(tiltX)) + Math.abs(Math.sin(tiltZ))) + rings.tubeRadius;
+      for (const prev of results) {
+        const dx = x - prev.pos.x;
+        const dy = y - prev.pos.y;
+        const dz = z - prev.pos.z;
+        const d3d = Math.hypot(dx, dy, dz);
+        // 要么三维包围球完全分离，要么水平/垂直投影明确分层无交叉
+        if (d3d >= minCenterDist3D) continue;
+        const dXZ = Math.hypot(dx, dz);
+        if (dXZ >= minCenterDist3D) continue;
+        if (Math.abs(dy) >= halfY + prev.halfY + 0.04) continue;
+        return false;
+      }
+      return true;
+    };
 
     for (let i = 0; i < count; i++) {
       let chosen = null;
-      for (let attempt = 0; attempt < 60; attempt++) {
+      const layer = Math.floor(i / 6);
+      for (let attempt = 0; attempt < 180; attempt++) {
         const x = minX + Math.random() * (maxX - minX);
         const z = minZ + Math.random() * (maxZ - minZ);
-        const layer = Math.floor(i / 4);
-        const y = 0.22 + layer * 0.28 + Math.random() * 0.12;
+        const y = 0.18 + layer * 0.30 + Math.random() * 0.10;
+        const tiltX = (Math.random() - 0.5) * 0.28;
+        const tiltZ = (Math.random() - 0.5) * 0.28;
 
-        // 避免与已生成的圆环过度重叠
-        const overlap = results.some((prev) => {
-          const d = Math.hypot(x - prev.pos.x, y - prev.pos.y, z - prev.pos.z);
-          return d < rings.majorRadius * 1.48;
-        });
-        if (overlap) continue;
-
-        chosen = { x, y, z };
-        break;
+        if (isSafeCandidate(x, y, z, tiltX, tiltZ)) {
+          chosen = { x, y, z, tiltX, tiltZ };
+          break;
+        }
       }
 
+      // 确定性安全槽位扫描：遍历分层网格并经 isSafeCandidate 校验，100% 保证互不重叠互套
       if (!chosen) {
-        chosen = {
-          x: -2.0 + (i % 4) * 1.32,
-          y: 0.28 + Math.floor(i / 4) * 0.32,
-          z: (Math.random() - 0.5) * 0.10,
-        };
+        outerScan: for (let row = 0; row < 8; row++) {
+          const y = 0.16 + row * 0.28;
+          for (let col = 0; col < 15; col++) {
+            const x = minX + (col / 14) * (maxX - minX);
+            if (isSafeCandidate(x, y, 0, 0, 0)) {
+              chosen = { x, y, z: 0, tiltX: 0, tiltZ: 0 };
+              break outerScan;
+            }
+          }
+        }
       }
 
-      const euler = new THREE.Euler(
-        (Math.random() - 0.5) * 0.55,
-        Math.random() * Math.PI * 2,
-        (Math.random() - 0.5) * 0.55
-      );
+      const halfY =
+        outerR * (Math.abs(Math.sin(chosen.tiltX)) + Math.abs(Math.sin(chosen.tiltZ))) +
+        rings.tubeRadius;
+      const euler = new THREE.Euler(chosen.tiltX, Math.random() * Math.PI * 2, chosen.tiltZ);
       const quat = new THREE.Quaternion().setFromEuler(euler);
       results.push({
         pos: new THREE.Vector3(chosen.x, chosen.y, chosen.z),
         quat,
+        halfY,
       });
     }
 

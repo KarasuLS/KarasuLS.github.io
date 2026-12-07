@@ -1,11 +1,11 @@
-import { CONFIG } from './config.js';
-import { createGameScene } from './scene.js';
-import { WaterJetSystem } from './waterJet.js';
-import { PhysicsEngine } from './physics.js';
-import { RingScoringSystem } from './ringScoring.js';
-import { WaterEffectsSystem } from './effects.js';
-import { DebugVisualizer } from './debug.js';
-import { InputAndUIController } from './ui.js';
+import { CONFIG } from './config.js?v=20261207';
+import { createGameScene } from './scene.js?v=20261207';
+import { WaterJetSystem } from './waterJet.js?v=20261207';
+import { PhysicsEngine } from './physics.js?v=20261207';
+import { RingScoringSystem } from './ringScoring.js?v=20261207';
+import { WaterEffectsSystem } from './effects.js?v=20261207';
+import { DebugVisualizer } from './debug.js?v=20261207';
+import { InputAndUIController } from './ui.js?v=20261207';
 
 async function bootstrap() {
   const canvas = document.getElementById('game-canvas');

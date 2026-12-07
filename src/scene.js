@@ -1,7 +1,7 @@
-import * as THREE from '../vendor/three/three.module.min.js';
-import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js';
-import { RoundedBoxGeometry } from '../vendor/three/addons/RoundedBoxGeometry.js';
-import { CONFIG } from './config.js';
+import * as THREE from '../vendor/three/three.module.min.js?v=20261207';
+import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js?v=20261207';
+import { RoundedBoxGeometry } from '../vendor/three/addons/RoundedBoxGeometry.js?v=20261207';
+import { CONFIG } from './config.js?v=20261207';
 
 /**
  * 创建现代清新的海底插画背板贴图（置于后玻璃后方，致敬经典掌上套圈玩具）

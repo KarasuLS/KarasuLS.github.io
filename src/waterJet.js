@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three/three.module.min.js';
-import { CONFIG } from './config.js';
+import * as THREE from '../vendor/three/three.module.min.js?v=20261207';
+import { CONFIG } from './config.js?v=20261207';
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -15,11 +15,13 @@ export class WaterJetSystem {
     this.pulses = [];
     this.nextId = 1;
     this.totalPulseCount = 0;
+    this.simTime = 0;
   }
 
   reset() {
     this.pulses.length = 0;
     this.totalPulseCount = 0;
+    this.simTime = 0;
   }
 
   /**
@@ -53,6 +55,7 @@ export class WaterJetSystem {
    * 推进所有活跃脉冲的时间状态
    */
   step(dt) {
+    this.simTime += dt;
     const { jetPulse } = CONFIG;
     for (let i = this.pulses.length - 1; i >= 0; i--) {
       const p = this.pulses[i];
@@ -167,6 +170,30 @@ export class WaterJetSystem {
       out.x += vx;
       out.y += vy;
       out.z += vz;
+    }
+
+    // 双侧同时喷水时的对冲涡旋脱落与中央下洗回流（避免对称抵消在中央形成大片静水死区）
+    const { leftEnergy, rightEnergy } = this.getSideSummary();
+    const dualOverlap = Math.min(leftEnergy, rightEnergy);
+    if (dualOverlap > 0.02) {
+      const absX = Math.abs(pos.x);
+      if (absX < 1.45) {
+        const centerMask = 1 - smoothstep(0.15, 1.45, absX);
+        // 1) 上部中央两股顶部回流对撞后产生下洗与周期性摆动脱落（卡门涡街式失稳）
+        if (pos.y > 1.70) {
+          const upperMask = smoothstep(1.70, 2.75, pos.y);
+          const sway = Math.sin(this.simTime * 4.6 + pos.y * 1.35 + pos.z * 1.8);
+          out.x += dualOverlap * 1.15 * centerMask * upperMask * sway;
+          out.y -= dualOverlap * 1.05 * centerMask * upperMask;
+        }
+        // 2) 底部中央滞止区被对冲回流冲击产生翻滚抬升与左右散流，防止圆环停死在底心
+        if (pos.y < 1.10) {
+          const floorMask = 1 - smoothstep(0.05, 1.10, pos.y);
+          const churnSway = Math.cos(this.simTime * 5.8 + pos.x * 1.6 + pos.z * 2.2);
+          out.x += dualOverlap * 1.65 * centerMask * floorMask * churnSway;
+          out.y += dualOverlap * 1.35 * centerMask * floorMask * (0.55 + 0.45 * Math.abs(churnSway));
+        }
+      }
     }
 
     return out;

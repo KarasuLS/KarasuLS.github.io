@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three/three.module.min.js';
-import { CONFIG } from './config.js';
+import * as THREE from '../vendor/three/three.module.min.js?v=20261207';
+import { CONFIG } from './config.js?v=20261207';
 
 /**
  * 开发者调试可视化层：
